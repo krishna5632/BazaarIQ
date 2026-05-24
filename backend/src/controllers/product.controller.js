@@ -1,3 +1,5 @@
+// controllers/product.controller.js
+
 import {
 
   searchBlinkit
@@ -16,9 +18,9 @@ import {
 
 } from "../services/compareProducts.js";
 
-// =========================
+// ============================================================
 // CONTROLLER
-// =========================
+// ============================================================
 
 const compare = async (
   req,
@@ -27,9 +29,9 @@ const compare = async (
 
   try {
 
-    // =========================
+    // ========================================================
     // GET FRONTEND DATA
-    // =========================
+    // ========================================================
 
     const {
 
@@ -43,8 +45,9 @@ const compare = async (
 
     } = req.body;
 
-
-  
+    // ========================================================
+    // DEBUG REQUEST
+    // ========================================================
 
     console.log(
       "\n======================"
@@ -69,39 +72,89 @@ const compare = async (
       address
     });
 
-    // =========================
-    // COMMON PAYLOAD
-    // =========================
+    // ========================================================
+    // VALIDATE INPUT
+    // ========================================================
 
-    const latitudeValue = Number(latitude);
-    const longitudeValue = Number(longitude);
+    if (!product) {
 
-    if (
-      Number.isNaN(latitudeValue) ||
-      Number.isNaN(longitudeValue)
-    ) {
       return res.status(400).json({
+
         success: false,
-        message: 'Invalid location coordinates. Latitude and longitude must be numeric.'
+
+        message:
+          "Product query is required"
       });
     }
 
+    // ========================================================
+    // PARSE LOCATION
+    // ========================================================
+
+    const latitudeValue =
+      Number(latitude);
+
+    const longitudeValue =
+      Number(longitude);
+
+    // ========================================================
+    // LOCATION VALIDATION
+    // ========================================================
+
+    if (
+
+      Number.isNaN(latitudeValue) ||
+
+      Number.isNaN(longitudeValue)
+
+    ) {
+
+      return res.status(400).json({
+
+        success: false,
+
+        message:
+
+          "Invalid location coordinates"
+      });
+    }
+
+    // ========================================================
+    // COMMON PAYLOAD
+    // ========================================================
+
     const payload = {
-      product,
-  
-        latitude: latitudeValue,
-        longitude: longitudeValue,
-        address,
-   
+
+      product:
+        product.trim(),
+
+      latitude:
+        latitudeValue,
+
+      longitude:
+        longitudeValue,
+
+      address
     };
 
     console.log(
-      "\nFetching products...\n"
+      "\n======================"
     );
 
-    // =========================
-    // FETCH PRODUCTS PARALLEL
-    // =========================
+    console.log(
+      "FETCHING PRODUCTS"
+    );
+
+    console.log(
+      "======================\n"
+    );
+
+    // ========================================================
+    // SCRAPE IN PARALLEL
+    // ========================================================
+
+    const startTime =
+      Date.now();
 
     const results =
       await Promise.allSettled([
@@ -115,9 +168,9 @@ const compare = async (
         )
       ]);
 
-    // =========================
+    // ========================================================
     // HANDLE RESULTS
-    // =========================
+    // ========================================================
 
     const blinkitProducts =
 
@@ -137,9 +190,9 @@ const compare = async (
 
         : [];
 
-    // =========================
-    // ERROR LOGS
-    // =========================
+    // ========================================================
+    // SCRAPER ERRORS
+    // ========================================================
 
     if (
 
@@ -150,7 +203,7 @@ const compare = async (
 
       console.error(
 
-        "Blinkit scraper failed:",
+        "\nBlinkit scraper failed:\n",
 
         results[0].reason
       );
@@ -165,40 +218,134 @@ const compare = async (
 
       console.error(
 
-        "Zepto scraper failed:",
+        "\nZepto scraper failed:\n",
 
         results[1].reason
       );
     }
 
-    // =========================
+    // ========================================================
     // MERGE PRODUCTS
-    // =========================
+    // ========================================================
 
-    const allProducts = [
+    let allProducts = [
 
       ...blinkitProducts,
 
       ...zeptoProducts
     ];
 
+    // ========================================================
+    // ATTACH SEARCH QUERY
+    // IMPORTANT FOR FILTERING
+    // ========================================================
+
+    allProducts =
+
+      allProducts.map(
+        item => ({
+
+          ...item,
+
+          searchQuery:
+            product.toLowerCase()
+        })
+      );
+
+    // ========================================================
+    // SCRAPER SUMMARY
+    // ========================================================
+
     console.log(
-      'SCRAPED PRODUCTS',
-      {
-        blinkit: blinkitProducts.length,
-        zepto: zeptoProducts.length,
-        total: allProducts.length,
-      }
+      "\n======================"
     );
 
-    // =========================
+    console.log(
+      "SCRAPER SUMMARY"
+    );
+
+    console.log(
+      "======================"
+    );
+
+    console.log({
+
+      blinkit:
+        blinkitProducts.length,
+
+      zepto:
+        zeptoProducts.length,
+
+      total:
+        allProducts.length
+    });
+
+    // ========================================================
+    // EMPTY RESULTS
+    // ========================================================
+
+    if (
+
+      allProducts.length === 0
+
+    ) {
+
+      return res.status(200).json({
+
+        success: true,
+
+        totalProducts: 0,
+
+        totalComparisons: 0,
+
+        products: [],
+
+        comparisons: [],
+
+        message:
+          "No products found"
+      });
+    }
+
+    // ========================================================
     // COMPARE PRODUCTS
-    // =========================
+    // ========================================================
+
+    console.log(
+      "\n======================"
+    );
+
+    console.log(
+      "STARTING AI COMPARISON"
+    );
+
+    console.log(
+      "======================"
+    );
 
     const comparisons =
+
       await compareProducts(
         allProducts
       );
+
+    // ========================================================
+    // PERFORMANCE
+    // ========================================================
+
+    const endTime =
+      Date.now();
+
+    const executionTime =
+
+      (
+        (endTime - startTime) /
+        1000
+      ).toFixed(2);
+
+    // ========================================================
+    // FINAL SUMMARY
+    // ========================================================
 
     console.log(
       "\n======================"
@@ -209,16 +356,24 @@ const compare = async (
     );
 
     console.log(
-      "======================\n"
+      "======================"
     );
 
-    console.log(
-      `Total Comparisons: ${comparisons.length}`
-    );
+    console.log({
 
-    // =========================
-    // SEND RESPONSE
-    // =========================
+      totalProducts:
+        allProducts.length,
+
+      totalComparisons:
+        comparisons.length,
+
+      executionTime:
+        `${executionTime}s`
+    });
+
+    // ========================================================
+    // RESPONSE
+    // ========================================================
 
     return res.status(200).json({
 
@@ -230,6 +385,9 @@ const compare = async (
       totalComparisons:
         comparisons.length,
 
+      executionTime:
+        `${executionTime}s`,
+
       products:
         allProducts,
 
@@ -238,17 +396,39 @@ const compare = async (
 
   } catch (error) {
 
-    console.log(error);
+    // ========================================================
+    // SERVER ERROR
+    // ========================================================
+
+    console.error(
+      "\n======================"
+    );
+
+    console.error(
+      "SERVER ERROR"
+    );
+
+    console.error(
+      "======================"
+    );
+
+    console.error(error);
 
     return res.status(500).json({
 
       success: false,
 
       message:
-        error.message
+        error.message ||
+
+        "Internal server error"
     });
   }
 };
+
+// ============================================================
+// EXPORT
+// ============================================================
 
 export {
 
